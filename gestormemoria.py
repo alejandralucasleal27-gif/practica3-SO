@@ -1,55 +1,29 @@
-# -*- coding: utf-8 -*-
-"""
-gestormemoria.py  -  Práctica 3 de Sistemas Operativos (2026/2027)
-Simulación de gestión de memoria con PARTICIONES DINÁMICAS.
-
-Algoritmos de asignación de particiones:
-    1) Peor hueco  -> se elige el hueco MÁS GRANDE donde quepa el proceso
-    2) Mejor hueco -> se elige el hueco MÁS PEQUEÑO donde quepa el proceso
-
-Entrada : fichero con una línea por proceso
-          <Proceso> <Instante_llegada> <Memoria_requerida> <Tiempo_de_ejecución>
-Salida  : fichero "particiones.txt" con el estado de la memoria en cada
-          instante en que entra o sale algún proceso, y un gráfico en ventana.
-
-Uso:
-    python gestormemoria.py [fichero_entrada]            -> abre la ventana gráfica
-    python gestormemoria.py [fichero_entrada] --consola  -> menú en modo texto
-"""
-
 import sys
 import os
 
-MEMORIA_TOTAL = 2000      # memoria total del sistema
-UNIDAD_MINIMA = 100       # unidad mínima de asignación
+MEMORIA_TOTAL = 2000
+UNIDAD_MINIMA = 100
 FICHERO_SALIDA = "particiones.txt"
 
 
-# ---------------------------------------------------------------------------
-#  ESTRUCTURAS DE DATOS
-# ---------------------------------------------------------------------------
-
 class Proceso:
-    """Un proceso leído del fichero de entrada."""
 
     def __init__(self, nombre, llegada, memoria, duracion):
         self.nombre = nombre
-        self.llegada = llegada          # instante en el que llega
-        self.memoria = memoria          # memoria que pide (tal cual viene)
-        self.duracion = duracion        # tiempo de ejecución
-        # La memoria se asigna en bloques de 100: 195 -> 200, 235 -> 300 ...
+        self.llegada = llegada
+        self.memoria = memoria
+        self.duracion = duracion
         self.tamano = redondear(memoria)
-        self.inicio = None              # instante en el que entra en memoria
-        self.fin = None                 # instante en el que sale de memoria
+        self.inicio = None
+        self.fin = None
 
 
 class Particion:
-    """Un trozo de memoria: o está ocupado por un proceso o es un hueco."""
 
     def __init__(self, direccion, tamano, proceso=None):
-        self.direccion = direccion      # dirección de inicio
-        self.tamano = tamano            # tamaño
-        self.proceso = proceso          # None si es un hueco
+        self.direccion = direccion
+        self.tamano = tamano
+        self.proceso = proceso
 
     def es_hueco(self):
         return self.proceso is None
@@ -60,19 +34,11 @@ class Particion:
 
 
 def redondear(memoria):
-    """Redondea hacia arriba al siguiente múltiplo de la unidad mínima (100)."""
     bloques = (memoria + UNIDAD_MINIMA - 1) // UNIDAD_MINIMA
     return bloques * UNIDAD_MINIMA
 
 
-# ---------------------------------------------------------------------------
-#  LOS DOS ALGORITMOS DE ASIGNACIÓN
-#  Reciben la lista de particiones y el tamaño que se necesita.
-#  Devuelven la posición (índice) del hueco elegido, o None si no cabe.
-# ---------------------------------------------------------------------------
-
 def peor_hueco(memoria, tamano):
-    """PEOR HUECO: de todos los huecos donde cabe, el MÁS GRANDE."""
     elegido = None
     for i, particion in enumerate(memoria):
         if particion.es_hueco() and particion.tamano >= tamano:
@@ -82,17 +48,12 @@ def peor_hueco(memoria, tamano):
 
 
 def mejor_hueco(memoria, tamano):
-    """MEJOR HUECO: de todos los huecos donde cabe, el MÁS PEQUEÑO."""
     elegido = None
     for i, particion in enumerate(memoria):
         if particion.es_hueco() and particion.tamano >= tamano:
             if elegido is None or particion.tamano < memoria[elegido].tamano:
                 elegido = i
     return elegido
-
-# Nota: si hay dos huecos iguales, se queda el primero (el de dirección más
-# baja), porque solo se cambia de hueco cuando el nuevo es estrictamente
-# mayor (peor hueco) o estrictamente menor (mejor hueco).
 
 
 ALGORITMOS = {
@@ -101,13 +62,7 @@ ALGORITMOS = {
 }
 
 
-# ---------------------------------------------------------------------------
-#  OPERACIONES SOBRE LA MEMORIA
-# ---------------------------------------------------------------------------
-
 def asignar(memoria, indice, proceso):
-    """Mete el proceso al principio del hueco 'indice'.
-    Si sobra espacio, lo que sobra sigue siendo un hueco más pequeño."""
     hueco = memoria[indice]
     nueva = Particion(hueco.direccion, proceso.tamano, proceso)
     sobra = hueco.tamano - proceso.tamano
@@ -119,9 +74,6 @@ def asignar(memoria, indice, proceso):
 
 
 def liberar(memoria, proceso):
-    """Saca el proceso de memoria: su partición pasa a ser un hueco y
-    se junta con los huecos que tenga al lado (compactación de huecos
-    contiguos)."""
     for particion in memoria:
         if particion.proceso is proceso:
             particion.proceso = None
@@ -129,7 +81,6 @@ def liberar(memoria, proceso):
 
 
 def juntar_huecos(memoria):
-    """Si hay dos huecos seguidos, los une en uno solo."""
     i = 0
     while i < len(memoria) - 1:
         if memoria[i].es_hueco() and memoria[i + 1].es_hueco():
@@ -144,14 +95,9 @@ def estado_texto(memoria):
 
 
 def copiar_estado(memoria):
-    """Foto de la memoria en este instante (para el fichero y el gráfico)."""
     return [(p.direccion, "hueco" if p.es_hueco() else p.proceso.nombre,
              p.tamano) for p in memoria]
 
-
-# ---------------------------------------------------------------------------
-#  LECTURA DEL FICHERO
-# ---------------------------------------------------------------------------
 
 def leer_procesos(ruta):
     procesos = []
@@ -159,7 +105,7 @@ def leer_procesos(ruta):
         for numero, linea in enumerate(f, start=1):
             partes = linea.split()
             if not partes:
-                continue                      # línea vacía: se ignora
+                continue
             if len(partes) != 4:
                 print("Aviso: línea %d mal escrita, se ignora: %s"
                       % (numero, linea.strip()))
@@ -167,24 +113,15 @@ def leer_procesos(ruta):
             nombre = partes[0]
             llegada, memoria, duracion = int(partes[1]), int(partes[2]), int(partes[3])
             procesos.append(Proceso(nombre, llegada, memoria, duracion))
-    # Se ordenan por instante de llegada (si empatan, se respeta el orden
-    # del fichero)
     procesos.sort(key=lambda p: p.llegada)
     return procesos
 
 
-# ---------------------------------------------------------------------------
-#  SIMULACIÓN
-# ---------------------------------------------------------------------------
-
 def simular(procesos, algoritmo):
-    """Ejecuta la simulación con el algoritmo elegido.
-    Devuelve una lista de (instante, foto_de_la_memoria), una por cada
-    instante en el que entra o sale algún proceso."""
-    memoria = [Particion(0, MEMORIA_TOTAL)]   # al principio: un único hueco
-    pendientes = list(procesos)               # aún no han llegado
-    cola = []                                 # han llegado pero no caben
-    en_memoria = []                           # están ejecutándose
+    memoria = [Particion(0, MEMORIA_TOTAL)]
+    pendientes = list(procesos)
+    cola = []
+    en_memoria = []
     historial = []
 
     for p in procesos:
@@ -192,25 +129,21 @@ def simular(procesos, algoritmo):
         p.fin = None
 
     while pendientes or cola or en_memoria:
-        # 1) ¿Cuál es el siguiente instante en el que pasa algo?
-        #    (llega un proceso o termina uno)
         candidatos = []
         if pendientes:
             candidatos.append(pendientes[0].llegada)
         if en_memoria:
             candidatos.append(min(p.fin for p in en_memoria))
         if not candidatos:
-            break       # quedan procesos en cola que no caben nunca
+            break
         t = min(candidatos)
         hay_cambio = False
 
-        # 2) Primero salen los procesos que terminan en este instante
         for p in [p for p in en_memoria if p.fin == t]:
             liberar(memoria, p)
             en_memoria.remove(p)
             hay_cambio = True
 
-        # 3) Los que llegan en este instante se ponen en la cola
         while pendientes and pendientes[0].llegada == t:
             p = pendientes.pop(0)
             if p.tamano > MEMORIA_TOTAL:
@@ -219,7 +152,6 @@ def simular(procesos, algoritmo):
                 continue
             cola.append(p)
 
-        # 4) Se intenta meter en memoria a los de la cola, por orden de llegada
         for p in list(cola):
             indice = algoritmo(memoria, p.tamano)
             if indice is not None:
@@ -230,7 +162,6 @@ def simular(procesos, algoritmo):
                 en_memoria.append(p)
                 hay_cambio = True
 
-        # 5) Si ha entrado o salido alguien, se guarda el estado
         if hay_cambio:
             historial.append((t, copiar_estado(memoria)))
 
@@ -248,10 +179,6 @@ def texto_historial(historial):
     return "\n".join("%d %s" % (t, " ".join("[%d %s %d]" % e for e in estado))
                      for t, estado in historial)
 
-
-# ---------------------------------------------------------------------------
-#  MODO CONSOLA (menú en texto)
-# ---------------------------------------------------------------------------
 
 def menu_consola(ruta):
     while True:
@@ -276,10 +203,6 @@ def menu_consola(ruta):
         print("\nResultado guardado en", FICHERO_SALIDA)
 
 
-# ---------------------------------------------------------------------------
-#  MODO GRÁFICO (ventana con tkinter)
-# ---------------------------------------------------------------------------
-
 COLORES = ["#4E79A7", "#F28E2B", "#59A14F", "#E15759", "#76B7B2",
            "#EDC948", "#B07AA1", "#FF9DA7", "#9C755F", "#86BCB6"]
 
@@ -296,7 +219,6 @@ def lanzar_ventana(ruta_inicial):
     opcion = tk.StringVar(value="1")
     datos = {"historial": [], "paso": 0, "colores": {}}
 
-    # ---- Barra superior: fichero + menú de algoritmos ----
     arriba = ttk.Frame(ventana, padding=8)
     arriba.pack(fill="x")
     ttk.Label(arriba, text="Fichero:").pack(side="left")
@@ -316,10 +238,8 @@ def lanzar_ventana(ruta_inicial):
 
     aviso = ttk.Label(ventana, text="", foreground="#555", padding=(8, 0))
 
-    # ---- Pestañas ----
     pestanas = ttk.Notebook(ventana)
 
-    # Pestaña 1: todos los instantes, uno debajo de otro
     marco_todo = ttk.Frame(pestanas)
     lienzo = tk.Canvas(marco_todo, background="white")
     barra = ttk.Scrollbar(marco_todo, orient="vertical", command=lienzo.yview)
@@ -328,7 +248,6 @@ def lanzar_ventana(ruta_inicial):
     lienzo.pack(side="left", fill="both", expand=True)
     pestanas.add(marco_todo, text="Evolución de la memoria")
 
-    # Pestaña 2: paso a paso
     marco_paso = ttk.Frame(pestanas)
     lienzo_paso = tk.Canvas(marco_paso, background="white", height=330)
     lienzo_paso.pack(fill="both", expand=True)
@@ -336,13 +255,11 @@ def lanzar_ventana(ruta_inicial):
     botones.pack()
     pestanas.add(marco_paso, text="Paso a paso")
 
-    # Pestaña 3: el texto de particiones.txt
     marco_txt = ttk.Frame(pestanas)
     caja = tk.Text(marco_txt, font=("Courier", 10), wrap="none")
     caja.pack(fill="both", expand=True)
     pestanas.add(marco_txt, text="particiones.txt")
 
-    # Pestaña 4: tabla de procesos
     marco_tabla = ttk.Frame(pestanas)
     columnas = ("proceso", "llegada", "pide", "asignado", "duracion",
                 "entra", "sale", "espera")
@@ -363,8 +280,6 @@ def lanzar_ventana(ruta_inicial):
         return datos["colores"][nombre]
 
     def dibujar_barra(c, x0, y, ancho, alto, estado, letra=8):
-        """Dibuja una barra de memoria: cada partición es un rectángulo
-        proporcional a su tamaño."""
         escala = ancho / MEMORIA_TOTAL
         for direccion, nombre, tamano in estado:
             xa = x0 + direccion * escala
@@ -410,7 +325,6 @@ def lanzar_ventana(ruta_inicial):
                                 text="Instante %d   (paso %d de %d)"
                                 % (t, i + 1, len(hist)))
         dibujar_barra(lienzo_paso, x0, 70, ancho, 110, estado, letra=12)
-        # Qué ha cambiado respecto al paso anterior
         antes = set(n for _, n, _ in hist[i - 1][1]) if i > 0 else set()
         ahora = set(n for _, n, _ in estado)
         entran = sorted(ahora - antes - {"hueco"})
@@ -477,10 +391,6 @@ def lanzar_ventana(ruta_inicial):
         simular_ventana()
     ventana.mainloop()
 
-
-# ---------------------------------------------------------------------------
-#  PROGRAMA PRINCIPAL
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
